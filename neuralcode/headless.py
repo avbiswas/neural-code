@@ -32,10 +32,11 @@ from . import compact
 from . import config
 from . import history
 from . import session
+from . import settings
 from . import ui as ui_module
 from .context import reminder
-from .llm import SYSTEM_PROMPT, call_llm
-from .tools import execute
+from .llm import call_llm
+from .tools import TOOLS, execute
 
 USAGE_KEYS = ("prompt_tokens", "completion_tokens", "reasoning_tokens", "cached_tokens")
 
@@ -137,11 +138,11 @@ def read_prompt(prompt):
 def load_messages(resume):
     """A fresh chat, or a saved one: `--resume` for the newest, `--resume ID` for that one."""
     if not resume:
-        return [{"role": "system", "content": SYSTEM_PROMPT}]
+        return [settings.system_message()]
     if resume == "latest":
         saved = session.all_sessions()
         if not saved:
-            return [{"role": "system", "content": SYSTEM_PROMPT}]
+            return [settings.system_message()]
         resume = saved[0]["id"]
     if not session.path_for(resume).exists():
         raise SystemExit(f"no saved session named {resume}")
@@ -152,6 +153,7 @@ def load_messages(resume):
 
 def run(cli):
     started = time.monotonic()
+    max_turns = cli.max_turns or settings.SETTINGS.get("max_turns", 50)
     recorder = Recorder(cli.output_format, cli.ask)
     ui_module.ui = recorder  # tools.execute and the subagent now report here
 
@@ -163,6 +165,8 @@ def run(cli):
         "type": "start",
         "session_id": session.CURRENT,
         "model": config.MODEL,
+        "tools": list(TOOLS),
+        "settings_files": settings.LOADED,
         "prompt": prompt,
     })
 
@@ -170,8 +174,8 @@ def run(cli):
 
     # The same loop as the chat in agent.py, minus the screen.
     while True:
-        if recorder.turn >= cli.max_turns:
-            stop_reason, error = "max_turns", f"stopped after {cli.max_turns} turns"
+        if recorder.turn >= max_turns:
+            stop_reason, error = "max_turns", f"stopped after {max_turns} turns"
             break
         recorder.turn += 1
 

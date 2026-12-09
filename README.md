@@ -20,6 +20,7 @@ https://github.com/user-attachments/assets/e4aaa9e4-69ec-40e3-8f5a-e4ec8c5b7208
 - Automatic context compaction, plus `/compact` to trigger it manually.
 - Git branch context and reminders when files change between turns.
 - Headless mode (`-p`) for scripts and other programs, with text, JSON or streaming JSON output.
+- Settings files for tools, custom tools, extra system prompt, permission rules and sandbox limits.
 
 ## Headless mode
 
@@ -36,6 +37,41 @@ neuralcode -p "now add a test" --resume 20261209-175254              # continue 
 The JSON record contains the final answer (`result`), any text written along the way (`intermediate_text`), every tool call with its arguments, result and status (`tool_calls`, subagent calls included), permission decisions (`permissions`), token usage in total and per model call (`usage`, `usage_per_call`), and the `session_id` to resume from. `stream-json` prints `start`, `text`, `tool_call`, `permission` and `usage` events as they happen, then the same record.
 
 Nobody is there to approve risky commands, so tool calls the permission rules would ask about are refused by default. `--ask allow` runs them; deny rules always apply. `--max-turns` (default 50) caps the number of model calls. The exit code is 0 when the run finished and 1 when it stopped early.
+
+## Settings
+
+Settings files decide which tools the agent gets, what it may do, and what it is told. They work in the chat and in headless mode. Three layers, later ones win: `~/.agents/settings.json`, then the project's `.agents/settings.json`, then `--settings FILE`. Dicts merge key by key; lists and values replace.
+
+```json
+{
+  "model": "deepseek/deepseek-v4-flash",
+  "max_turns": 30,
+  "append_system_prompt": "You are the reviewer on a team of agents.",
+  "append_system_prompt_file": "role.md",
+  "tools": ["bash", "read_file", "paint_tile"],
+  "custom_tools": [{
+    "name": "paint_tile",
+    "description": "Paint one tile of the shared canvas.",
+    "parameters": {"type": "object", "properties": {"tile": {"type": "integer"}, "svg": {"type": "string"}}, "required": ["tile", "svg"]},
+    "command": "python3 /env/tools/paint_tile.py",
+    "timeout": 60
+  }],
+  "permissions": {
+    "bash": {"npm test*": "allow", "git push*": "deny"},
+    "tools": {"write_file": "ask"},
+    "write_paths": ["/shared/notes"]
+  },
+  "sandbox": {"write_paths": ["/shared/notes"], "network": true}
+}
+```
+
+- `tools` is an allowlist of built-in and custom tools. Anything not named is removed from both what the model sees and what will run.
+- A custom tool is a shell command: it gets the call's arguments as JSON on stdin, and what it prints is the result. It runs in the same sandbox as bash.
+- `permissions.bash` rules are added to the defaults (last match wins). `permissions.tools` sets allow, ask or deny per tool; for bash it can only make things stricter. `permissions.write_paths` are extra places `write_file` and `str_replace` may write without asking.
+- `sandbox.write_paths` are extra places shell commands may write. `sandbox.network` turns network on for shell commands (off by default).
+- The extra system prompt is added when a session starts, so it stays with the session when you resume it.
+
+Flags for one-off use, overriding every file: `--settings FILE`, `--tools bash,read_file`, `--append-system-prompt TEXT`, `--append-system-prompt-file FILE`.
 
 ## Support
 

@@ -15,13 +15,28 @@ from pathlib import Path
 
 PROJECT = Path.cwd().resolve()
 
-PROFILE = f"""(version 1)
+# Settings files can widen the policy (settings.py): more places to write,
+# and network access. The defaults are the same as before.
+WRITE_PATHS = []
+NETWORK = False
+
+# With network on, HTTPS also needs Apple's system services (name lookup and
+# certificate checks go through several of them), so those open up too. This
+# only happens when a settings file turns network on; writes stay fenced.
+NETWORK_SERVICES = r"""(allow network*)
+(allow system-socket)
+(allow mach-lookup (global-name-regex #"^com\.apple\."))"""
+
+
+def profile():
+    writable = " ".join(f'(subpath "{path}")' for path in [PROJECT, *WRITE_PATHS])
+    return f"""(version 1)
 (deny default)
 (allow process-exec process-fork signal)
 (allow file-read*)
 (allow sysctl-read)
-(deny network*)
-(allow file-write* (subpath "{PROJECT}") (literal "/dev/null"))
+{NETWORK_SERVICES if NETWORK else "(deny network*)"}
+(allow file-write* {writable} (literal "/dev/null"))
 (deny file-write* (subpath "{PROJECT}/.git"))
 """
 
@@ -29,17 +44,21 @@ PROFILE = f"""(version 1)
 def wrap(command):
     """Wrap a shell command in an OS sandbox. None means we have no sandbox."""
     if sys.platform == "darwin":
-        profile = Path(tempfile.gettempdir()) / "neuralcode.sb"
-        profile.write_text(PROFILE)
-        return ["sandbox-exec", "-f", str(profile), "/bin/sh", "-c", command]
+        path = Path(tempfile.gettempdir()) / "neuralcode.sb"
+        path.write_text(profile())
+        return ["sandbox-exec", "-f", str(path), "/bin/sh", "-c", command]
 
     if sys.platform.startswith("linux") and shutil.which("bwrap"):
+        binds = []
+        for path in [PROJECT, *WRITE_PATHS]:
+            binds += ["--bind", str(path), str(path)]
         return [
             "bwrap",
             "--ro-bind", "/", "/",
-            "--bind", str(PROJECT), str(PROJECT),
+            *binds,
             "--dev", "/dev", "--proc", "/proc",
-            "--unshare-net", "--die-with-parent",
+            *([] if NETWORK else ["--unshare-net"]),
+            "--die-with-parent",
             "/bin/sh", "-c", command,
         ]
 
@@ -54,7 +73,7 @@ def name():
     return "none"
 
 
-def run(command, timeout=60):
+def run(command, timeout=60, input=None):
     """Run a command, sandboxed when the OS lets us."""
     sandboxed = wrap(command)
     return subprocess.run(
@@ -63,4 +82,5 @@ def run(command, timeout=60):
         capture_output=True,
         text=True,
         timeout=timeout,
+        input=input,
     )

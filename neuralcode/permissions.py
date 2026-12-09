@@ -10,6 +10,10 @@ from pathlib import Path
 
 PROJECT = Path.cwd().resolve()
 
+# Filled in from settings files (settings.py). Empty means: just the defaults.
+TOOL_RULES = {}  # tool name -> allow | ask | deny
+WRITE_PATHS = []  # extra places write_file and str_replace may touch unasked
+
 # Last matching rule wins, so put the catch-all first.
 BASH_RULES = {
     "*": "ask",
@@ -106,13 +110,29 @@ def decide(command):
 
 
 def inside_project(path):
-    return PROJECT in Path(path).resolve().parents
+    resolved = Path(path).resolve()
+    return any(root == resolved or root in resolved.parents for root in [PROJECT, *WRITE_PATHS])
+
+
+STRICTNESS = ["allow", "ask", "deny"]
 
 
 def check(name, args):
-    """Return (action, reason). Action is allow, ask or deny."""
+    """Return (action, reason). Action is allow, ask or deny.
+
+    A tool rule from settings replaces the default verdict - except for bash,
+    where the per-command rules still apply and the tool rule can only make
+    things stricter ("bash": "deny" turns bash off; "allow" changes nothing).
+    """
     if name == "bash":
-        return decide(args["command"]), f"run: {args['command']}"
+        action = decide(args["command"])
+        rule = TOOL_RULES.get("bash")
+        if rule and STRICTNESS.index(rule) > STRICTNESS.index(action):
+            action = rule
+        return action, f"run: {args['command']}"
+
+    if name in TOOL_RULES:
+        return TOOL_RULES[name], f"{name} {args}"
 
     if name in ("write_file", "str_replace") and not inside_project(args["path"]):
         return "ask", f"{name} outside {PROJECT}: {args['path']}"

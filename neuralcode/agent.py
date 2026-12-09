@@ -5,8 +5,9 @@ from . import compact
 from . import history
 from . import session
 from .context import reminder
-from .llm import SYSTEM_PROMPT, call_llm
+from .llm import call_llm
 from . import sandbox
+from . import settings
 from .todos import active_form
 from .tools import execute
 from .ui import ui
@@ -32,10 +33,25 @@ def main():
         help="headless: what to do with tool calls that would ask for permission",
     )
     parser.add_argument(
-        "--max-turns", type=int, default=50,
-        help="headless: stop after this many model calls",
+        "--max-turns", type=int, default=None,
+        help="headless: stop after this many model calls (default 50)",
+    )
+    parser.add_argument(
+        "--settings", metavar="FILE",
+        help="a settings file, merged over ~/.agents/settings.json and ./.agents/settings.json",
+    )
+    parser.add_argument(
+        "--tools", metavar="NAMES",
+        help="comma-separated tools the agent may use (built-in or custom); default all",
+    )
+    parser.add_argument("--append-system-prompt", metavar="TEXT", help="add text to the system prompt")
+    parser.add_argument(
+        "--append-system-prompt-file", metavar="FILE", help="add a file's text to the system prompt"
     )
     cli = parser.parse_args()
+
+    settings.load(cli)
+    settings.apply()
 
     if cli.print is not None:
         from . import headless
@@ -43,7 +59,7 @@ def main():
 
     ui.banner(sandbox.name())
 
-    messages = [{"role": "system", "content": SYSTEM_PROMPT}]
+    messages = [settings.system_message()]
     if cli.resume:
         saved = session.all_sessions()
         chosen = cli.resume if cli.resume != "latest" else (saved[0]["id"] if saved else None)
