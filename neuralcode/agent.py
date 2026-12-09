@@ -44,6 +44,10 @@ def main():
         "--tools", metavar="NAMES",
         help="comma-separated tools the agent may use (built-in or custom); default all",
     )
+    parser.add_argument(
+        "--mcp-config", metavar="FILE_OR_JSON", action="append",
+        help='MCP servers, as a file or inline JSON: {"mcpServers": {...}}. Repeatable',
+    )
     parser.add_argument("--append-system-prompt", metavar="TEXT", help="add text to the system prompt")
     parser.add_argument(
         "--append-system-prompt-file", metavar="FILE", help="add a file's text to the system prompt"

@@ -24,6 +24,10 @@ restating the rest. Lists and plain values replace.
       "parameters": {"type": "object", "properties": {...}, "required": [...]},
       "command": "python3 /env/tools/paint_tile.py"
   }],
+  "mcp_servers": {
+      "canvas": {"command": "python3", "args": ["/env/server.py"]},
+      "search": {"type": "http", "url": "http://localhost:8000/mcp"}
+  },
   "permissions": {
       "bash": {"npm test*": "allow", "git push*": "deny"},
       "tools": {"write_file": "ask", "paint_tile": "allow"},
@@ -35,9 +39,15 @@ restating the rest. Lists and plain values replace.
 A custom tool is a shell command. It gets the call's arguments as JSON on
 stdin, and whatever it prints is the result. It runs inside the same OS
 sandbox as bash.
+
+MCP servers (mcp_client.py) can also come from --mcp-config, a file or inline
+JSON in Claude Code's {"mcpServers": {...}} shape; it can be given more than
+once. Their tools are named mcp__<server>__<tool>, and "tools" and
+"permissions.tools" accept wildcards such as "mcp__canvas__*".
 """
 
 import json
+from fnmatch import fnmatch
 from pathlib import Path
 
 FILES = [
@@ -80,6 +90,11 @@ def load(cli):
             raise SystemExit(f"no settings file at {cli.settings}")
         settings = merge(settings, read(cli.settings))
         LOADED.append(str(Path(cli.settings).resolve()))
+
+    for config in cli.mcp_config or []:
+        from .mcp_client import read_config
+
+        settings["mcp_servers"] = {**settings.get("mcp_servers", {}), **read_config(config)}
 
     if cli.tools is not None:
         settings["tools"] = [name.strip() for name in cli.tools.split(",") if name.strip()]
@@ -134,6 +149,7 @@ def command_tool(spec):
 def apply():
     """Push the merged settings into the modules that use them."""
     from . import config
+    from . import mcp_client
     from . import permissions
     from . import sandbox
     from .tools import TOOL_SCHEMAS, TOOLS
@@ -156,16 +172,28 @@ def apply():
         })
         TOOLS[spec["name"]] = command_tool(spec)
 
+    # MCP servers: start them and add what they offer.
+    if SETTINGS.get("mcp_servers"):
+        for schema in mcp_client.SERVERS.connect(SETTINGS["mcp_servers"]):
+            name = schema["function"]["name"]
+            TOOL_SCHEMAS.append(schema)
+            TOOLS[name] = mcp_client.tool_function(name)
+
     # An allowlist removes everything it doesn't name - from what the model is
     # offered AND from what the executor will run, so it can't be talked around.
+    # Entries may be wildcards: "mcp__canvas__*".
     if "tools" in SETTINGS:
-        allowed = set(SETTINGS["tools"])
-        unknown = allowed - set(TOOLS)
+        patterns = SETTINGS["tools"]
+        unknown = [p for p in patterns if not any(fnmatch(name, p) for name in TOOLS)]
         if unknown:
-            raise SystemExit(f"unknown tools in settings: {', '.join(sorted(unknown))}")
-        TOOL_SCHEMAS[:] = [s for s in TOOL_SCHEMAS if s["function"]["name"] in allowed]
+            raise SystemExit(f"unknown tools in settings: {', '.join(unknown)}")
+
+        def allowed(name):
+            return any(fnmatch(name, p) for p in patterns)
+
+        TOOL_SCHEMAS[:] = [s for s in TOOL_SCHEMAS if allowed(s["function"]["name"])]
         for name in list(TOOLS):
-            if name not in allowed:
+            if not allowed(name):
                 del TOOLS[name]
 
     rules = SETTINGS.get("permissions", {})

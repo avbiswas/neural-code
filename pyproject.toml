@@ -5,6 +5,7 @@ description = "A minimal coding agent"
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
+    "mcp>=2.3.0",
     "openai>=3.5.0",
     "prompt-toolkit>=3.0.53",
     "pyyaml>=6.0.3",

@@ -21,6 +21,7 @@ https://github.com/user-attachments/assets/e4aaa9e4-69ec-40e3-8f5a-e4ec8c5b7208
 - Git branch context and reminders when files change between turns.
 - Headless mode (`-p`) for scripts and other programs, with text, JSON or streaming JSON output.
 - Settings files for tools, custom tools, extra system prompt, permission rules and sandbox limits.
+- MCP client: connect stdio or HTTP MCP servers and use their tools.
 
 ## Headless mode
 
@@ -72,6 +73,23 @@ Settings files decide which tools the agent gets, what it may do, and what it is
 - The extra system prompt is added when a session starts, so it stays with the session when you resume it.
 
 Flags for one-off use, overriding every file: `--settings FILE`, `--tools bash,read_file`, `--append-system-prompt TEXT`, `--append-system-prompt-file FILE`.
+
+## MCP servers
+
+neuralcode can use tools from MCP servers, configured in the same shape as Claude Code, so one file works for both:
+
+```json
+{
+  "mcpServers": {
+    "canvas": {"command": "python3", "args": ["server.py"], "env": {"CANVAS": "/world"}, "cwd": "/env"},
+    "search": {"type": "http", "url": "http://localhost:8000/mcp", "headers": {"Authorization": "Bearer ..."}}
+  }
+}
+```
+
+Pass it with `--mcp-config FILE` (or inline JSON, and more than once if you like), or put the inner object under `mcp_servers` in a settings file. Each tool is offered as `mcp__<server>__<tool>`. `--tools` and `permissions.tools` accept wildcards, so `--tools "bash,mcp__canvas__*"` gives the agent bash plus everything from the canvas server, and `{"permissions": {"tools": {"mcp__canvas__*": "ask"}}}` makes them ask first. MCP tools are allowed by default.
+
+Servers start when the agent starts and stay up for the whole run. A server that fails to start stops the agent with an error. A stdio server's own log goes to `neuralcode-mcp-<name>.log` in the temp directory.
 
 ## Support
 

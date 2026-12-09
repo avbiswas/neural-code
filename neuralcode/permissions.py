@@ -117,6 +117,15 @@ def inside_project(path):
 STRICTNESS = ["allow", "ask", "deny"]
 
 
+def tool_rule(name):
+    """The settings rule for a tool, if any. Wildcards work; last match wins."""
+    verdict = None
+    for pattern, rule in TOOL_RULES.items():
+        if fnmatch(name, pattern):
+            verdict = rule
+    return verdict
+
+
 def check(name, args):
     """Return (action, reason). Action is allow, ask or deny.
 
@@ -126,13 +135,14 @@ def check(name, args):
     """
     if name == "bash":
         action = decide(args["command"])
-        rule = TOOL_RULES.get("bash")
+        rule = tool_rule("bash")
         if rule and STRICTNESS.index(rule) > STRICTNESS.index(action):
             action = rule
         return action, f"run: {args['command']}"
 
-    if name in TOOL_RULES:
-        return TOOL_RULES[name], f"{name} {args}"
+    rule = tool_rule(name)
+    if rule:
+        return rule, f"{name} {args}"
 
     if name in ("write_file", "str_replace") and not inside_project(args["path"]):
         return "ask", f"{name} outside {PROJECT}: {args['path']}"

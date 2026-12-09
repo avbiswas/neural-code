@@ -166,6 +166,7 @@ def run(cli):
         "session_id": session.CURRENT,
         "model": config.MODEL,
         "tools": list(TOOLS),
+        "mcp_servers": list(settings.SETTINGS.get("mcp_servers", {})),
         "settings_files": settings.LOADED,
         "prompt": prompt,
     })
