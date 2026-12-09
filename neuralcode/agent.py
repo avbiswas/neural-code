@@ -25,6 +25,10 @@ def main():
         help="headless: run one prompt and exit (use - to read it from stdin)",
     )
     parser.add_argument(
+        "--acp", action="store_true",
+        help="run as an Agent Client Protocol agent over stdin/stdout (for editors and harnesses)",
+    )
+    parser.add_argument(
         "--output-format", choices=["text", "json", "stream-json"], default="text",
         help="headless: just the answer, one JSON record, or JSON lines as it runs",
     )
@@ -56,6 +60,10 @@ def main():
 
     settings.load(cli)
     settings.apply()
+
+    if cli.acp:
+        from . import acp
+        raise SystemExit(acp.run(cli))
 
     if cli.print is not None:
         from . import headless

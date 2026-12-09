@@ -146,10 +146,32 @@ def command_tool(spec):
     return run
 
 
+def add_mcp_tools(servers, filtered=True):
+    """Start MCP servers and offer their tools. Returns the names added.
+
+    Used at startup, and again by ACP mode when a client hands servers to a
+    new session. A server already running is not started twice. When
+    `filtered`, a `tools` allowlist from settings decides what gets in, so
+    servers that arrive late can't widen what the agent may use.
+    """
+    from . import mcp_client
+    from .tools import TOOL_SCHEMAS, TOOLS
+
+    fresh = {name: spec for name, spec in servers.items() if name not in mcp_client.SERVERS.clients}
+    added = []
+    for schema in mcp_client.SERVERS.connect(fresh) if fresh else []:
+        name = schema["function"]["name"]
+        if filtered and "tools" in SETTINGS and not any(fnmatch(name, p) for p in SETTINGS["tools"]):
+            continue
+        TOOL_SCHEMAS.append(schema)
+        TOOLS[name] = mcp_client.tool_function(name)
+        added.append(name)
+    return added
+
+
 def apply():
     """Push the merged settings into the modules that use them."""
     from . import config
-    from . import mcp_client
     from . import permissions
     from . import sandbox
     from .tools import TOOL_SCHEMAS, TOOLS
@@ -174,10 +196,7 @@ def apply():
 
     # MCP servers: start them and add what they offer.
     if SETTINGS.get("mcp_servers"):
-        for schema in mcp_client.SERVERS.connect(SETTINGS["mcp_servers"]):
-            name = schema["function"]["name"]
-            TOOL_SCHEMAS.append(schema)
-            TOOLS[name] = mcp_client.tool_function(name)
+        add_mcp_tools(SETTINGS["mcp_servers"], filtered=False)
 
     # An allowlist removes everything it doesn't name - from what the model is
     # offered AND from what the executor will run, so it can't be talked around.

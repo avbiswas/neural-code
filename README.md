@@ -22,6 +22,7 @@ https://github.com/user-attachments/assets/e4aaa9e4-69ec-40e3-8f5a-e4ec8c5b7208
 - Headless mode (`-p`) for scripts and other programs, with text, JSON or streaming JSON output.
 - Settings files for tools, custom tools, extra system prompt, permission rules and sandbox limits.
 - MCP client: connect stdio or HTTP MCP servers and use their tools.
+- ACP mode: run as an Agent Client Protocol agent, so editors and harnesses can drive it and answer its permission questions.
 
 ## Headless mode
 
@@ -90,6 +91,22 @@ neuralcode can use tools from MCP servers, configured in the same shape as Claud
 Pass it with `--mcp-config FILE` (or inline JSON, and more than once if you like), or put the inner object under `mcp_servers` in a settings file. Each tool is offered as `mcp__<server>__<tool>`. `--tools` and `permissions.tools` accept wildcards, so `--tools "bash,mcp__canvas__*"` gives the agent bash plus everything from the canvas server, and `{"permissions": {"tools": {"mcp__canvas__*": "ask"}}}` makes them ask first. MCP tools are allowed by default.
 
 Servers start when the agent starts and stay up for the whole run. A server that fails to start stops the agent with an error. A stdio server's own log goes to `neuralcode-mcp-<name>.log` in the temp directory.
+
+## ACP mode
+
+`neuralcode -p` runs one prompt and exits. `neuralcode --acp` stays running and speaks the [Agent Client Protocol](https://agentclientprotocol.com) (version 1) over stdin/stdout: JSON-RPC, one message per line. That's how editors like Zed drive agents, and how a harness can run neural-code next to Claude Code, Codex or OpenCode through one client.
+
+What it supports:
+
+- `initialize`, `session/new`, `session/prompt`, `session/cancel`.
+- `session/load`: reopen a saved chat. Its history is replayed to the client first.
+- Updates as the turn runs: text, tool calls with their results, the todo list as a plan, and a `usage_update` after every model call.
+- **Permission questions go to the client** (`session/request_permission`) instead of being refused. "Allow/deny for this session" answers are remembered: per command for bash, per tool otherwise. Deny rules still win without asking.
+- MCP servers passed in `session/new` (stdio or HTTP), on top of any from settings. A `tools` allowlist applies to them too.
+- Extra system prompt in `session/new` (`systemPrompt` with mode `append`).
+- Token usage for each turn in the `session/prompt` response (`usage`, still unstable in the spec), with session totals under `_meta.neuralcode`.
+
+Start it in the project folder. A session's `cwd` must match, because paths, permission rules and the sandbox are fixed to where the process started. Settings files and flags (`--settings`, `--tools`, `--mcp-config`, ...) work the same as in the other modes. One turn runs at a time.
 
 ## Support
 
