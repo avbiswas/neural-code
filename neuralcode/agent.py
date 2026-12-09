@@ -14,17 +14,41 @@ from .ui import ui
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--resume", action="store_true", help="continue the last session")
+    parser.add_argument(
+        "--resume", nargs="?", const="latest", metavar="ID",
+        help="continue the last session, or the one with this id",
+    )
     parser.add_argument("--debug", action="store_true", help="show the raw model response")
+    parser.add_argument(
+        "-p", "--print", metavar="PROMPT",
+        help="headless: run one prompt and exit (use - to read it from stdin)",
+    )
+    parser.add_argument(
+        "--output-format", choices=["text", "json", "stream-json"], default="text",
+        help="headless: just the answer, one JSON record, or JSON lines as it runs",
+    )
+    parser.add_argument(
+        "--ask", choices=["deny", "allow"], default="deny",
+        help="headless: what to do with tool calls that would ask for permission",
+    )
+    parser.add_argument(
+        "--max-turns", type=int, default=50,
+        help="headless: stop after this many model calls",
+    )
     cli = parser.parse_args()
+
+    if cli.print is not None:
+        from . import headless
+        raise SystemExit(headless.run(cli))
 
     ui.banner(sandbox.name())
 
     messages = [{"role": "system", "content": SYSTEM_PROMPT}]
     if cli.resume:
         saved = session.all_sessions()
-        if saved:
-            messages = session.open_session(saved[0]["id"])
+        chosen = cli.resume if cli.resume != "latest" else (saved[0]["id"] if saved else None)
+        if chosen and session.path_for(chosen).exists():
+            messages = session.open_session(chosen)
             history.strip(messages)
             ui.resumed(messages)
             ui.replay(messages)
