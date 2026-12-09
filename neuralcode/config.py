@@ -1,15 +1,20 @@
-"""Settings: real environment variables first, then ~/.agents/env."""
+"""Settings: real environment variables first, then the env file in neural-code's home."""
 
 import os
-from pathlib import Path
 
-ENV_FILE = Path.home() / ".agents" / "env"
+from .home import HOME
+
+ENV_FILE = HOME / "env"
 
 if ENV_FILE.exists():
     for line in ENV_FILE.read_text().splitlines():
         if "=" in line and not line.startswith("#"):
             key, value = line.split("=", 1)
             os.environ.setdefault(key.strip(), value.strip())
+
+missing = [key for key in ("BASE_URL", "API_KEY") if key not in os.environ]
+if missing:
+    raise SystemExit(f"no {' or '.join(missing)}: set it in the environment or in {ENV_FILE}")
 
 BASE_URL = os.environ["BASE_URL"]
 API_KEY = os.environ["API_KEY"]

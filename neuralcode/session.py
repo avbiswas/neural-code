@@ -4,8 +4,10 @@ import json
 from datetime import datetime
 from pathlib import Path
 
+from .home import HOME
+
 PROJECT = str(Path.cwd().resolve()).replace("/", "-")
-SESSION_DIR = Path.home() / ".agents" / "sessions" / PROJECT
+SESSION_DIR = HOME / "sessions" / PROJECT
 CURRENT = datetime.now().strftime("%Y%m%d-%H%M%S")
 WRITTEN = 0  # how many messages are already on disk
 

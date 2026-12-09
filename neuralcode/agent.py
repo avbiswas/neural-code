@@ -5,6 +5,7 @@ from . import compact
 from . import history
 from . import session
 from .context import reminder
+from .home import HOME
 from .llm import call_llm
 from . import sandbox
 from . import settings
@@ -18,6 +19,10 @@ def main():
     parser.add_argument(
         "--resume", nargs="?", const="latest", metavar="ID",
         help="continue the last session, or the one with this id",
+    )
+    parser.add_argument(
+        "--home", metavar="DIR",
+        help="neural-code's own folder for keys, settings, skills and sessions (default ~/.agents)",
     )
     parser.add_argument("--debug", action="store_true", help="show the raw model response")
     parser.add_argument(
@@ -42,7 +47,7 @@ def main():
     )
     parser.add_argument(
         "--settings", metavar="FILE",
-        help="a settings file, merged over ~/.agents/settings.json and ./.agents/settings.json",
+        help="a settings file, merged over HOME/settings.json and ./.agents/settings.json",
     )
     parser.add_argument(
         "--tools", metavar="NAMES",
@@ -69,7 +74,7 @@ def main():
         from . import headless
         raise SystemExit(headless.run(cli))
 
-    ui.banner(sandbox.name())
+    ui.banner(sandbox.name(), home=cli.home and str(HOME))
 
     messages = [settings.system_message()]
     if cli.resume:

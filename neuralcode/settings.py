@@ -2,7 +2,7 @@
 
 Three layers, later ones win:
 
-  ~/.agents/settings.json        you, everywhere
+  ~/.agents/settings.json        you, everywhere (or --home DIR/settings.json)
   ./.agents/settings.json        this project
   --settings FILE                this one run (what a harness passes in)
 
@@ -50,8 +50,10 @@ import json
 from fnmatch import fnmatch
 from pathlib import Path
 
+from .home import HOME
+
 FILES = [
-    Path.home() / ".agents" / "settings.json",
+    HOME / "settings.json",
     Path.cwd() / ".agents" / "settings.json",
 ]
 

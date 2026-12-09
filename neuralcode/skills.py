@@ -2,9 +2,11 @@ from pathlib import Path
 
 import yaml
 
+from .home import HOME
+
 SKILL_DIRS = [
     Path.cwd() / ".agents" / "skills",
-    Path.home() / ".agents" / "skills",
+    HOME / "skills",
 ]
 
 

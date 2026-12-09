@@ -23,6 +23,7 @@ https://github.com/user-attachments/assets/e4aaa9e4-69ec-40e3-8f5a-e4ec8c5b7208
 - Settings files for tools, custom tools, extra system prompt, permission rules and sandbox limits.
 - MCP client: connect stdio or HTTP MCP servers and use their tools.
 - ACP mode: run as an Agent Client Protocol agent, so editors and harnesses can drive it and answer its permission questions.
+- Directory mode (`--home DIR`): keys, settings, skills and sessions from a folder of your choice instead of `~/.agents`.
 
 ## Headless mode
 
@@ -40,9 +41,20 @@ The JSON record contains the final answer (`result`), any text written along the
 
 Nobody is there to approve risky commands, so tool calls the permission rules would ask about are refused by default. `--ask allow` runs them; deny rules always apply. `--max-turns` (default 50) caps the number of model calls. The exit code is 0 when the run finished and 1 when it stopped early.
 
+## Directory mode
+
+neural-code keeps its own files in `~/.agents`: your keys (`env`), `settings.json`, `skills/`, `sessions/` and the input history. `--home DIR` (or the `NEURALCODE_HOME` environment variable) swaps that whole folder for another, so a harness can give each agent its own keys, skills and sessions, apart from yours:
+
+```bash
+neuralcode --home ./agents/painter-1 -p "paint tile 3"
+NEURALCODE_HOME=./agents/painter-1 neuralcode --acp
+```
+
+The flag wins over the variable. Real environment variables still win over the folder's `env` file, and the project's own `.agents/` folder is still read on top.
+
 ## Settings
 
-Settings files decide which tools the agent gets, what it may do, and what it is told. They work in the chat and in headless mode. Three layers, later ones win: `~/.agents/settings.json`, then the project's `.agents/settings.json`, then `--settings FILE`. Dicts merge key by key; lists and values replace.
+Settings files decide which tools the agent gets, what it may do, and what it is told. They work in the chat and in headless mode. Three layers, later ones win: `~/.agents/settings.json` (or `--home DIR/settings.json`), then the project's `.agents/settings.json`, then `--settings FILE`. Dicts merge key by key; lists and values replace.
 
 ```json
 {
