@@ -23,6 +23,7 @@ https://github.com/user-attachments/assets/e4aaa9e4-69ec-40e3-8f5a-e4ec8c5b7208
 - Settings files for tools, custom tools, extra system prompt, permission rules and sandbox limits.
 - MCP client: connect stdio or HTTP MCP servers and use their tools.
 - ACP mode: run as an Agent Client Protocol agent, so editors and harnesses can drive it and answer its permission questions.
+- Auto permission mode: a reviewer model answers permission questions, and you only hear about repeated blocks.
 - Directory mode (`--home DIR`): keys, settings, skills and sessions from a folder of your choice instead of `~/.agents`.
 
 ## Headless mode
@@ -40,6 +41,27 @@ neuralcode -p "now add a test" --resume 20261209-175254              # continue 
 The JSON record contains the final answer (`result`), any text written along the way (`intermediate_text`), every tool call with its arguments, result and status (`tool_calls`, subagent calls included), permission decisions (`permissions`), token usage in total and per model call (`usage`, `usage_per_call`), and the `session_id` to resume from. `stream-json` prints `start`, `text`, `tool_call`, `permission` and `usage` events as they happen, then the same record.
 
 Nobody is there to approve risky commands, so tool calls the permission rules would ask about are refused by default. `--ask allow` runs them; deny rules always apply. `--max-turns` (default 50) caps the number of model calls. The exit code is 0 when the run finished and 1 when it stopped early.
+
+## Auto permission mode
+
+`--permission-mode auto` (or `"permission_mode": "auto"` in settings) hands the questions the permission rules would ask you to a reviewer model instead. Deny rules still block, and read-only commands and edits inside the project still run without asking. Everything else goes to the reviewer, which allows the call or blocks it with a reason the agent can read. After 3 blocks in a row, or 20 in total, the question comes back to whoever normally answers: you in the chat, the client in ACP mode (`session/request_permission`), `--ask` in headless mode.
+
+The reviewer sees your messages and the agent's tool calls, but not the agent's own text or the tool results. So the agent can't argue its way past it, and a file it read can't give the reviewer orders either. It follows a plain-language policy: built-in allow, soft-deny (only if you asked for exactly that) and hard-deny (never, even if you asked) lists, plus your own additions:
+
+```json
+{
+  "permission_mode": "auto",
+  "auto_mode": {
+    "model": "deepseek/deepseek-v4-pro",
+    "environment": ["The repos under github.com/me are mine"],
+    "allow": ["Installing packages with uv add"],
+    "soft_deny": ["Editing CI config"],
+    "hard_deny": ["Anything touching the prod database"]
+  }
+}
+```
+
+`model` defaults to the agent's own model. Reviewer calls count toward the token usage reported in JSON output and ACP. In headless JSON, each decision shows up in `permissions` with `"by": "reviewer"` and its reason.
 
 ## Directory mode
 

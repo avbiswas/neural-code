@@ -33,8 +33,13 @@ restating the rest. Lists and plain values replace.
       "tools": {"write_file": "ask", "paint_tile": "allow"},
       "write_paths": ["/shared/notes"]
   },
-  "sandbox": {"write_paths": ["/shared/notes"], "network": false}
+  "sandbox": {"write_paths": ["/shared/notes"], "network": false},
+  "permission_mode": "auto",
+  "auto_mode": {"model": "...", "soft_deny": ["..."]}
 }
+
+permission_mode "auto" sends the questions the rules would ask to a reviewer
+model instead of to you (auto.py).
 
 A custom tool is a shell command. It gets the call's arguments as JSON on
 stdin, and whatever it prints is the result. It runs inside the same OS
@@ -98,6 +103,8 @@ def load(cli):
 
         settings["mcp_servers"] = {**settings.get("mcp_servers", {}), **read_config(config)}
 
+    if getattr(cli, "permission_mode", None):
+        settings["permission_mode"] = cli.permission_mode
     if cli.tools is not None:
         settings["tools"] = [name.strip() for name in cli.tools.split(",") if name.strip()]
     if cli.append_system_prompt is not None:
@@ -173,6 +180,7 @@ def add_mcp_tools(servers, filtered=True):
 
 def apply():
     """Push the merged settings into the modules that use them."""
+    from . import auto
     from . import config
     from . import permissions
     from . import sandbox
@@ -223,6 +231,8 @@ def apply():
     permissions.WRITE_PATHS.extend(
         Path(p).expanduser().resolve() for p in rules.get("write_paths", [])
     )
+
+    auto.configure(SETTINGS)
 
     box = SETTINGS.get("sandbox", {})
     sandbox.WRITE_PATHS.extend(Path(p).expanduser().resolve() for p in box.get("write_paths", []))

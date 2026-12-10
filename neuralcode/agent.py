@@ -1,5 +1,6 @@
 import argparse
 
+from . import auto
 from . import commands
 from . import compact
 from . import history
@@ -42,6 +43,10 @@ def main():
         help="headless: what to do with tool calls that would ask for permission",
     )
     parser.add_argument(
+        "--permission-mode", choices=["default", "auto"], default=None,
+        help="auto: a reviewer model answers permission questions; you hear only about repeated blocks",
+    )
+    parser.add_argument(
         "--max-turns", type=int, default=None,
         help="headless: stop after this many model calls (default 50)",
     )
@@ -74,7 +79,7 @@ def main():
         from . import headless
         raise SystemExit(headless.run(cli))
 
-    ui.banner(sandbox.name(), home=cli.home and str(HOME))
+    ui.banner(sandbox.name(), home=cli.home and str(HOME), auto=auto.ON)
 
     messages = [settings.system_message()]
     if cli.resume:
@@ -121,6 +126,7 @@ def main():
             if not message.tool_calls:
                 break
 
+            auto.watch(messages)
             for tool_call in message.tool_calls:
                 args, result = execute(tool_call)
                 ui.tool(tool_call.function.name, args, result)

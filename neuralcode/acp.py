@@ -38,6 +38,7 @@ from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 
+from . import auto
 from . import compact
 from . import config
 from . import history
@@ -183,6 +184,10 @@ class Reporter:
         if choice in ("allow_always", "reject_always"):
             self.chat.always[key] = choice == "allow_always"
         return choice in ("allow_once", "allow_always")
+
+    def reviewed(self, reason, decision, why, usage):
+        """Auto mode's reviewer decided. Its tokens count toward the session."""
+        self.chat.count(usage)
 
     def tool(self, name, args, result, nested=False):
         """A subagent's tool call. The main loop reports its own, live."""
@@ -465,6 +470,7 @@ class Agent:
                     stop = "end_turn"
                     break
 
+                auto.watch(messages)
                 for tool_call in message.tool_calls:
                     output = self.run_tool(reporter, chat, tool_call)
                     messages.append({"role": "tool", "tool_call_id": tool_call.id, "content": output})

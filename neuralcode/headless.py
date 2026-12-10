@@ -28,6 +28,7 @@ import sys
 import time
 from contextlib import contextmanager
 
+from . import auto
 from . import compact
 from . import config
 from . import history
@@ -106,6 +107,14 @@ class Recorder:
         self.permissions.append(entry)
         self.emit({"type": "permission", **entry})
         return allowed
+
+    def reviewed(self, reason, decision, why, usage):
+        """Auto mode's reviewer settled a question instead of --ask."""
+        entry = {"turn": self.turn, "reason": reason, "decision": decision,
+                 "by": "reviewer", "why": why}
+        self.permissions.append(entry)
+        self.emit({"type": "permission", **entry})
+        self.usage(usage, agent="reviewer")
 
     def tool(self, name, args, result, nested=False):
         self.tool_call(None, name, args, result, agent="subagent" if nested else "main")
@@ -198,6 +207,7 @@ def run(cli):
             result = (message.content or "").strip()
             break
 
+        auto.watch(messages)
         for tool_call in message.tool_calls:
             args, output = execute(tool_call)
             recorder.tool_call(tool_call.id, tool_call.function.name, args, output)

@@ -40,13 +40,13 @@ class UI:
 
     # ---------------------------------------------------------------- input
 
-    def banner(self, sandbox_name="none", home=None):
+    def banner(self, sandbox_name="none", home=None, auto=False):
         self.console.print()
         self.console.print(
             Rule(Text(" coding agent ", style=f"bold {ACCENT}"), style=MUTED)
         )
         self.console.print(
-            Padding(Text(f"sandbox: {sandbox_name}  ·  {f'home: {home}  ·  ' if home else ''}opt-enter for a newline  ·  ctrl-d to exit", style=MUTED), (0, 0, 0, 2))
+            Padding(Text(f"sandbox: {sandbox_name}  ·  {f'home: {home}  ·  ' if home else ''}{'permissions: auto  ·  ' if auto else ''}opt-enter for a newline  ·  ctrl-d to exit", style=MUTED), (0, 0, 0, 2))
         )
 
     def clear(self):
@@ -87,6 +87,14 @@ class UI:
 
     def note(self, text):
         self.console.print(Padding(Text(text, style=MUTED), (1, 0, 0, 2)))
+
+    def reviewed(self, reason, decision, why, usage):
+        for key, value in usage.items():
+            self._totals[key] = self._totals.get(key, 0) + (value or 0)
+        mark, style = ("✓ allowed", "green") if decision == "allow" else ("✗ blocked", "red")
+        self.console.print(Padding(Text.assemble(
+            (f"reviewer {mark}  ", f"bold {style}"), (reason, f"bold {TOOL}"), (f"\n{why}", MUTED),
+        ), (1, 0, 0, 2)))
 
     def pick(self, title, rows):
         """Numbered list; returns the chosen index or None."""
