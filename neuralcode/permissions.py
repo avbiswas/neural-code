@@ -63,7 +63,8 @@ def split_command(command):
 
     A naive split on | and ; also cuts inside quotes, so `rg "cap|max"` breaks
     into fragments that match no rule and fall through to "ask". Anything
-    quoted or backslash-escaped is an argument, not a separator.
+    quoted or backslash-escaped is an argument, not a separator, and so is the
+    & in a redirection like 2>&1.
     """
     parts, current, quote = [], [], None
     index = 0
@@ -80,6 +81,8 @@ def split_command(command):
         elif char in "\"'":
             quote = char
             current.append(char)
+        elif char == "&" and ((current and current[-1] in "<>") or command[index + 1:index + 2] == ">"):
+            current.append(char)  # a redirection (2>&1, >&2, &>file), not "run in the background"
         elif char in "&|;":
             parts.append("".join(current))
             current = []

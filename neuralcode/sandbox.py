@@ -10,7 +10,6 @@ https://github.com/openai/codex
 import shutil
 import subprocess
 import sys
-import tempfile
 from pathlib import Path
 
 PROJECT = Path.cwd().resolve()
@@ -44,9 +43,9 @@ def profile():
 def wrap(command):
     """Wrap a shell command in an OS sandbox. None means we have no sandbox."""
     if sys.platform == "darwin":
-        path = Path(tempfile.gettempdir()) / "neuralcode.sb"
-        path.write_text(profile())
-        return ["sandbox-exec", "-f", str(path), "/bin/sh", "-c", command]
+        # Inline (-p), not a shared temp file: several agents can run at once,
+        # each with its own write paths.
+        return ["sandbox-exec", "-p", profile(), "/bin/sh", "-c", command]
 
     if sys.platform.startswith("linux") and shutil.which("bwrap"):
         binds = []
