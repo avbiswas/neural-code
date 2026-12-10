@@ -7,6 +7,10 @@ TODOS = []  # [{"content": ..., "activeForm": ..., "status": ...}]
 
 def write_todos(todos):
     """Replace the whole list. Exactly one task may be in_progress."""
+    for todo in todos:  # models sometimes say "completed"; anything unknown is still to do
+        todo["status"] = {"completed": "done"}.get(todo.get("status"), todo.get("status"))
+        if todo["status"] not in MARKS:
+            todo["status"] = "pending"
     active = [t for t in todos if t["status"] == "in_progress"]
     if len(active) > 1:
         return f"Error: {len(active)} tasks are in_progress. Only one may be."
