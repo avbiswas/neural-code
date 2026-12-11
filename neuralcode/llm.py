@@ -48,10 +48,27 @@ If a skill matches what the user wants, call read_skill first and follow it.
 """
 
 
+def cache_marks(messages):
+    """Anthropic models only cache up to a marked message (others cache on their own).
+
+    Mark the system prompt, and the last two messages with text: the last is often a
+    reminder that is replaced on the next call, so the one before it is what the next
+    call can read back from the cache. Copies; the history itself is left alone."""
+    if not config.MODEL.startswith("anthropic/"):
+        return messages
+    texts = [i for i, m in enumerate(messages) if isinstance(m.get("content"), str) and m["content"]]
+    marks = set(texts[-2:]) | ({0} if messages and messages[0].get("role") == "system" else set())
+    return [
+        {**m, "content": [{"type": "text", "text": m["content"], "cache_control": {"type": "ephemeral"}}]}
+        if i in marks else m
+        for i, m in enumerate(messages)
+    ]
+
+
 def call_llm(messages, tools=None):
     response = client.chat.completions.create(
         model=config.MODEL,
-        messages=messages,
+        messages=cache_marks(messages),
         tools=tools or TOOL_SCHEMAS,
     )
 
