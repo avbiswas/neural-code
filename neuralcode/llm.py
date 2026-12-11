@@ -71,6 +71,7 @@ def call_llm(messages, tools=None):
         messages=cache_marks(messages),
         tools=tools or TOOL_SCHEMAS,
         **({"temperature": config.TEMPERATURE} if config.TEMPERATURE is not None else {}),
+        **({"extra_body": {"reasoning": {"effort": config.REASONING_EFFORT}}} if config.REASONING_EFFORT else {}),
     )
 
     message = response.choices[0].message

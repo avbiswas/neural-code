@@ -21,6 +21,8 @@ API_KEY = os.environ["API_KEY"]
 MODEL = os.environ.get("MODEL", "deepseek/deepseek-v4-flash")
 # Sampling temperature; unset means the provider's default. Some models ignore it.
 TEMPERATURE = float(os.environ["TEMPERATURE"]) if os.environ.get("TEMPERATURE") else None
+# How hard a reasoning model thinks (low, medium, high), through OpenRouter; unset: its default.
+REASONING_EFFORT = os.environ.get("REASONING_EFFORT") or None
 
 # How much room the model has, and how we spend it.
 CONTEXT_WINDOW = int(os.environ.get("CONTEXT_WINDOW", 128_000))
