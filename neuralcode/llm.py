@@ -70,6 +70,7 @@ def call_llm(messages, tools=None):
         model=config.MODEL,
         messages=cache_marks(messages),
         tools=tools or TOOL_SCHEMAS,
+        **({"temperature": config.TEMPERATURE} if config.TEMPERATURE is not None else {}),
     )
 
     message = response.choices[0].message
