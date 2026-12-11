@@ -97,14 +97,14 @@ Settings files decide which tools the agent gets, what it may do, and what it is
     "tools": {"write_file": "ask"},
     "write_paths": ["/shared/notes"]
   },
-  "sandbox": {"write_paths": ["/shared/notes"], "network": true}
+  "sandbox": {"write_paths": ["/shared/notes"], "deny_read": ["~/.ssh"], "network": true}
 }
 ```
 
 - `tools` is an allowlist of built-in and custom tools. Anything not named is removed from both what the model sees and what will run.
 - A custom tool is a shell command: it gets the call's arguments as JSON on stdin, and what it prints is the result. It runs in the same sandbox as bash.
 - `permissions.bash` rules are added to the defaults (last match wins). `permissions.tools` sets allow, ask or deny per tool; for bash it can only make things stricter. `permissions.write_paths` are extra places `write_file` and `str_replace` may write without asking.
-- `sandbox.write_paths` are extra places shell commands may write. `sandbox.network` turns network on for shell commands (off by default).
+- `sandbox.write_paths` are extra places shell commands may write. `sandbox.deny_read` are places nothing may read or write: not shell commands, not `read_file`, not hard links. `sandbox.allow_read` opens a folder inside a hidden one again (read only). Where these and the write paths nest, the deepest one wins. `sandbox.network` is on by default; set it to `false` to cut shell commands off from the internet (`curl` and `wget` are then denied up front).
 - The extra system prompt is added when a session starts, so it stays with the session when you resume it.
 
 Flags for one-off use, overriding every file: `--settings FILE`, `--tools bash,read_file`, `--append-system-prompt TEXT`, `--append-system-prompt-file FILE`.

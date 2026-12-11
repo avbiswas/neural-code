@@ -33,7 +33,7 @@ restating the rest. Lists and plain values replace.
       "tools": {"write_file": "ask", "paint_tile": "allow"},
       "write_paths": ["/shared/notes"]
   },
-  "sandbox": {"write_paths": ["/shared/notes"], "network": false},
+  "sandbox": {"write_paths": ["/shared/notes"], "deny_read": ["~/.ssh"], "network": false},
   "permission_mode": "auto",
   "auto_mode": {"model": "...", "soft_deny": ["..."]}
 }
@@ -236,5 +236,12 @@ def apply():
 
     box = SETTINGS.get("sandbox", {})
     sandbox.WRITE_PATHS.extend(Path(p).expanduser().resolve() for p in box.get("write_paths", []))
+    sandbox.DENY_READ.extend(Path(p).expanduser().resolve() for p in box.get("deny_read", []))
+    sandbox.ALLOW_READ.extend(Path(p).expanduser().resolve() for p in box.get("allow_read", []))
     if "network" in box:
         sandbox.NETWORK = bool(box["network"])
+    # With no network, curl and wget can only fail; say so up front. A rule for
+    # them in a settings file still wins.
+    if not sandbox.NETWORK:
+        for pattern in ("curl *", "wget *"):
+            permissions.BASH_RULES.setdefault(pattern, "deny")

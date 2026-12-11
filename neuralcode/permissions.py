@@ -8,6 +8,8 @@ still stop and ask.
 from fnmatch import fnmatch
 from pathlib import Path
 
+from . import sandbox
+
 PROJECT = Path.cwd().resolve()
 
 # Filled in from settings files (settings.py). Empty means: just the defaults.
@@ -51,8 +53,6 @@ BASH_RULES = {
     "sudo *": "deny",
     "chmod *": "deny",
     "chown *": "deny",
-    "curl *": "deny",
-    "wget *": "deny",
     "git push*": "deny",
     "git reset*": "deny",
     "git clean*": "deny",
@@ -136,6 +136,10 @@ def check(name, args):
     where the per-command rules still apply and the tool rule can only make
     things stricter ("bash": "deny" turns bash off; "allow" changes nothing).
     """
+    # Hidden places beat every rule and every yes: same fence as the sandbox's.
+    if name in ("read_file", "write_file", "str_replace") and sandbox.hidden(args["path"]):
+        return "deny", f"{args['path']} is somewhere you may not read"
+
     if name == "bash":
         action = decide(args["command"])
         rule = tool_rule("bash")
